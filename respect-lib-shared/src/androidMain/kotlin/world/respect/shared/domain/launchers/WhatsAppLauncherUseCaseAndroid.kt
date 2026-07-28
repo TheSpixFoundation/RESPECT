@@ -11,7 +11,7 @@ class WhatsAppLauncherUseCaseAndroid(
     private val context: Context
 ) : WhatsAppLauncherUseCase {
 
-    override suspend fun launchWhatsApp(respectPhoneNumber: String) {
+    override suspend fun invoke(respectPhoneNumber: String) {
         withContext(Dispatchers.Main) {
             try {
                 val intent = Intent(

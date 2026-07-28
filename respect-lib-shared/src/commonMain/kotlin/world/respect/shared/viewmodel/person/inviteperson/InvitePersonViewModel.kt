@@ -230,8 +230,7 @@ class InvitePersonViewModel(
             _uiState.value.invite.dataOrNull()?.code?.also { code ->
                 emailLinkLauncher(
                     subject = getString(Res.string.invitation),
-                    body = createInviteLinkUseCase(code).toString(),
-                    emailId = ""
+                    body = createInviteLinkUseCase(code).toString()
                 )
             }
         }

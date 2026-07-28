@@ -2,15 +2,19 @@ package world.respect.shared.viewmodel.manageuser.sharefeedback
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import io.ktor.http.Url
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinScopeComponent
 import org.koin.core.scope.Scope
+import world.respect.lib.dataloadstate.ext.dataOrNull
 import world.respect.shared.domain.account.RespectAccountManager
 import world.respect.shared.domain.launchers.WebLauncherUseCase
 import world.respect.shared.domain.launchers.WhatsAppLauncherUseCase
 import world.respect.shared.domain.sharelink.LaunchSendEmailUseCase
 import world.respect.shared.generated.resources.Res
+import world.respect.shared.generated.resources.invitation
 import world.respect.shared.generated.resources.send_feedback
 import world.respect.shared.util.ext.asUiText
 import world.respect.shared.viewmodel.RespectViewModel
@@ -37,7 +41,7 @@ class ShareFeedbackViewModel(
 
     fun onClickWhatsApp() {
         viewModelScope.launch {
-            whatsAppLauncherUseCase.launchWhatsApp(WHATSAPP_NUMBER)
+            whatsAppLauncherUseCase.invoke(WHATSAPP_NUMBER)
         }
     }
 
@@ -46,14 +50,13 @@ class ShareFeedbackViewModel(
             emailLauncherUseCase.invoke(
                 subject = EMAIL_SUBJECT,
                 body = "",
-                emailId = EMAIL_ADDRESS
             )
         }
     }
 
     fun onClickPublicForum() {
         viewModelScope.launch {
-            webLauncherUseCase.launchWeb(FORUM_URL)
+            webLauncherUseCase.invoke(Url(FORUM_URL))
         }
     }
 
