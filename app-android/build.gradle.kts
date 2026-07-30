@@ -1,5 +1,16 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.FileInputStream
+import java.security.cert.CertificateFactory
 import java.util.Properties
 
 plugins {
@@ -36,6 +47,85 @@ val ACRA_PROP_NAMES = listOf("uri", "basicAuthLogin", "basicAuthPassword")
 // The applist list - see main README
 val defaultAppList = System.getenv("RESPECT_DEFAULT_APPLIST") ?: "https://respect.directory/respect-ds/base.json"
 
+abstract class GenerateRespectTestkitNetworkSecurityResources : DefaultTask() {
+    @get:InputFile
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val caCertificate: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val resourceRoot = outputDirectory.get().asFile
+        project.delete(resourceRoot)
+        val xmlDir = resourceRoot.resolve("xml").apply { mkdirs() }
+        val caFile = caCertificate.orNull?.asFile
+
+        val trustAnchor = if(caFile != null) {
+            require(caFile.isFile) {
+                "respectTestkitCa must name a readable certificate file: $caFile"
+            }
+            try {
+                FileInputStream(caFile).use {
+                    CertificateFactory.getInstance("X.509")
+                        .generateCertificate(it)
+                }
+            } catch(error: Exception) {
+                throw GradleException(
+                    "respectTestkitCa is not a valid X.509 certificate: $caFile",
+                    error,
+                )
+            }
+            val rawDir = resourceRoot.resolve("raw").apply { mkdirs() }
+            caFile.copyTo(
+                rawDir.resolve("respect_testkit_ca.pem"),
+                overwrite = true,
+            )
+            """
+            |            <certificates src="system" />
+            |            <certificates src="@raw/respect_testkit_ca" />
+            """.trimMargin()
+        } else {
+            """            <certificates src="system" />"""
+        }
+
+        xmlDir.resolve("respect_testkit_network_security_config.xml")
+            .writeText(
+                """
+                |<?xml version="1.0" encoding="utf-8"?>
+                |<network-security-config>
+                |    <base-config cleartextTrafficPermitted="true">
+                |        <trust-anchors>
+                |$trustAnchor
+                |        </trust-anchors>
+                |    </base-config>
+                |</network-security-config>
+                |
+                """.trimMargin()
+            )
+    }
+}
+
+val respectTestkitCa = providers.gradleProperty("respectTestkitCa")
+val generateRespectTestkitNetworkSecurityResources = tasks.register<
+    GenerateRespectTestkitNetworkSecurityResources
+>("generateRespectTestkitNetworkSecurityResources") {
+    caCertificate.set(layout.file(respectTestkitCa.map { file(it) }))
+    outputDirectory.set(
+        layout.buildDirectory.dir("generated/res/respectTestkit/debug")
+    )
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(
+            generateRespectTestkitNetworkSecurityResources,
+            GenerateRespectTestkitNetworkSecurityResources::outputDirectory,
+        )
+    }
+}
 
 // https://kotlinlang.org/docs/multiplatform/multiplatform-project-agp-9-migration.html#configure-the-build-script-for-the-android-app
 
